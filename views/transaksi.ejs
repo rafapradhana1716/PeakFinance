@@ -7,7 +7,7 @@
     <link rel="icon" type="image/svg+xml" href="/public/peakfinance-icon-brand%201.svg" />
     <link rel="stylesheet" href="<%= env.BASEURL_VITE %>/public/css/input.css">
     <script type="module" src="<%= env.BASEURL_VITE %>/@vite/client"></script>
-    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/public/css/main.css">
   </head>
 
   <body
@@ -24,6 +24,7 @@
           <h1 class="page-title">Transaksi</h1>
           <p class="page-subtitle">Telusuri riwayat pemasukan, pengeluaran, dan tabungan.</p>
         </div>
+        <a class="primary-action" href="/?buat=transaksi">+ Transaksi</a>
       </div>
 
       <!-- FILTER -->
@@ -53,6 +54,7 @@
         updateButtonStyles(days);
         try {
           const response = await apiFetch(`/trx/transactions?days=${days}`);
+          if (!response.ok) throw new Error("Gagal memuat transaksi");
           const data = await response.json();
 
           if(data.success && data.transactions.length > 0) {
@@ -81,12 +83,19 @@
               const category = document.createElement('span');
               category.className = 'inline-block mt-2 px-2 py-1 text-[10px] uppercase tracking-wider bg-gray-800 text-gray-300 rounded-lg';
               category.textContent = txn.category || 'Umum';
-              copy.append(dateText, name, category);
+              name.className = 'transaction-name';
+              dateText.className = 'transaction-date';
+              category.className = 'transaction-category';
+              copy.append(name, dateText, category);
+              const icon = document.createElement('i');
+              icon.className = 'entry-icon fa-solid ' + ({income: 'fa-arrow-down', expense: 'fa-arrow-up', saving: 'fa-piggy-bank'})[txn.type];
+              icon.setAttribute('aria-hidden', 'true');
+              card.dataset.type = txn.type;
 
               const transactionAmount = document.createElement('p');
               transactionAmount.className = `transaction-amount ${typeClass}`;
               transactionAmount.textContent = `${sign} Rp${amount}`;
-              card.append(copy, transactionAmount);
+              card.append(icon, copy, transactionAmount);
               container.append(card);
             });
           } else {

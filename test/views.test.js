@@ -21,7 +21,7 @@ for (const view of ['analitik', 'targetTabungan', 'index']) {
         const html = await ejs.renderFile(path, { page: view, env: { BASEURL_VITE: '' } });
         const { document } = parseHTML(html);
         const context = vm.createContext({
-            window: {}, document, console, setTimeout() {},
+            window: {}, URLSearchParams, document, console, setTimeout() {},
             Chart: class { constructor(ctx, options) { this.data = options.data; } update() {} },
             apiFetch: async url => {
                 assert.ok(Object.hasOwn(responses, url), 'Unexpected URL ' + url);

@@ -4,12 +4,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="/css/auth.css">
+    <link rel="stylesheet" href="/public/css/auth.css">
     <link
-        href="https://fonts.googleapis.com/css2?family=Clash+Display:wght@400;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <title>Daftar — Peak Finance</title>
     <link rel="icon" type="image/svg+xml" href="/public/peakfinance-icon-brand%201.svg">
+    <link rel="stylesheet" href="/public/css/peak.css">
+    <script defer src="/public/js/peaks.js"></script>
 </head>
 
 <body class="auth-body">
@@ -26,18 +28,12 @@
 
         <!-- Left Panel -->
         <div class="auth-left">
+            <canvas class="peaks" aria-hidden="true"></canvas>
             <div class="brand">
                 <div class="brand-name" onclick="window.location.href='/'">Peak<span>Finance</span></div>
             </div>
             <div class="auth-left-content">
                 <h1 class="auth-left-title">Mulai perjalanan<br><span>finansialmu.</span></h1>
-                <p class="auth-left-desc">Gratis selamanya untuk fitur dasar. Bergabung dan mulai kendalikan keuanganmu
-                    sekarang.</p>
-                <div class="auth-features">
-                    <div class="af-item"><span class="af-icon">✅</span> Gratis, tanpa kartu kredit</div>
-                    <div class="af-item"><span class="af-icon">🔒</span> Data kamu aman & terenkripsi</div>
-                    <div class="af-item"><span class="af-icon">⚡</span> Setup selesai dalam 60 detik</div>
-                </div>
             </div>
         </div>
 
@@ -58,15 +54,14 @@
                         <div class="form-group">
                             <label class="form-label" for="firstname">Nama Depan</label>
                             <div class="input-wrap">
-                                <span class="input-icon">✏️</span>
                                 <input class="form-input" type="text" id="firstname" name="firstname" placeholder="Jojo"
-                                    autocomplete="off">
+                                    autocomplete="given-name">
                             </div>
+                            <div class="form-error" id="error-firstname"></div>
                         </div>
                         <div class="form-group">
                             <label class="form-label" for="lastname">Nama Belakang</label>
                             <div class="input-wrap">
-                                <span class="input-icon">✏️</span>
                                 <input class="form-input" type="text" id="lastname" name="lastname" placeholder="Willy"
                                     autocomplete="off">
                             </div>
@@ -77,7 +72,6 @@
                     <div class="form-group">
                         <label class="form-label" for="reg-username">Username</label>
                         <div class="input-wrap">
-                            <span class="input-icon">👤</span>
                             <input class="form-input" type="text" id="reg-username" name="username"
                                 placeholder="JoWilly" autocomplete="username" maxlength="50" pattern="[A-Za-z0-9._\-]+" title="Gunakan huruf, angka, titik, garis bawah, atau tanda hubung">
                         </div>
@@ -87,7 +81,6 @@
                     <div class="form-group">
                         <label class="form-label" for="email">Email</label>
                         <div class="input-wrap">
-                            <span class="input-icon">📧</span>
                             <input class="form-input" type="email" id="email" name="email" placeholder="nama@email.com"
                                 autocomplete="off">
                         </div>
@@ -97,7 +90,6 @@
                     <div class="form-group">
                         <label class="form-label" for="reg-password">Password</label>
                         <div class="input-wrap">
-                            <span class="input-icon">🔑</span>
                             <input class="form-input" type="password" id="reg-password" name="password"
                                 placeholder="Min. 8 karakter" autocomplete="off">
                             <button type="button" class="toggle-pw"
@@ -115,7 +107,6 @@
                     <div class="form-group">
                         <label class="form-label" for="confirm-password">Konfirmasi Password</label>
                         <div class="input-wrap">
-                            <span class="input-icon">🔒</span>
                             <input class="form-input" type="password" id="confirm-password" name="confirm_password"
                                 placeholder="Ulangi password" autocomplete="off">
                             <button type="button" class="toggle-pw"

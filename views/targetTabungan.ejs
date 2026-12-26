@@ -7,7 +7,7 @@
     <link rel="icon" type="image/svg+xml" href="/public/peakfinance-icon-brand%201.svg" />
     <link rel="stylesheet" href="<%= env.BASEURL_VITE %>/public/css/input.css">
     <script type="module" src="<%= env.BASEURL_VITE %>/@vite/client"></script>
-    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/public/css/main.css">
   </head>
 
   <body
@@ -24,7 +24,7 @@
           <h1 class="page-title">Target Tabungan</h1>
           <p class="page-subtitle">Kelola tujuan dan pantau konsistensi menabungmu.</p>
         </div>
-
+        <a class="primary-action" href="/?buat=tabungan">+ Tabungan</a>
       </div>
 
       <!-- ================= CARD TARGET ================= -->
@@ -32,7 +32,7 @@
         <div class="section-heading">
           <div>
             <p class="font-semibold">Target aktif</p>
-            <p class="text-xs text-gray-500 mt-1">Klik target untuk menjadikannya target utama.</p>
+
           </div>
         </div>
 
@@ -62,15 +62,8 @@
         </div>
       </section>
 
-      <!-- ================= INFO ================= -->
-      <div
-        class="bg-green-500/10 border border-green-500/30 text-green-400 text-center py-4 rounded-xl"
-      >
-        Setiap setoran kecil membawa targetmu semakin dekat.
-      </div>
-
-      <div id="toast-container" role="status" aria-live="polite" aria-atomic="true"></div>
     </main>
+    <div id="toast-container" role="status" aria-live="polite"></div>
     <script>
       document.getElementById('currentMonthLabel').textContent = new Intl.DateTimeFormat('id-ID', {
         month: 'long',
@@ -138,6 +131,7 @@
         try {
           const response = await apiFetch('/savings/transactions');
           const result = await response.json();
+          if (!response.ok || !result.success) throw new Error("Kalender belum tersedia");
           const savingData = {};
 
           if(result.success) {
@@ -151,7 +145,10 @@
           const month = now.getMonth();
           const daysInMonth = new Date(year, month + 1, 0).getDate();
 
-          let html = '';
+          let html = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
+            .map(day => `<span class="weekday">${day}</span>`).join('');
+          const offset = (new Date(year, month, 1).getDay() + 6) % 7;
+          html += '<span aria-hidden="true"></span>'.repeat(offset);
           
           for(let i = 1; i <= daysInMonth; i++) {
             const amount = savingData[i];
@@ -159,12 +156,12 @@
               html += `
               <div class="p-1 sm:p-2 bg-green-500/20 rounded text-green-400 border border-green-500/30">
                 ${i}
-                <div class="text-[9px] sm:text-[10px] font-bold leading-tight">${formatRupiahCompact(amount)}</div>
+                <div class="private-value text-[9px] sm:text-[10px] font-bold leading-tight">${formatRupiahCompact(amount)}</div>
               </div>`;
             } else {
               html += `<div class="p-1 sm:p-2 border border-transparent">
                 ${i}
-                <div class="text-[9px] sm:text-[10px] font-bold"></div>
+
               </div>`;
             }
           }

@@ -6,7 +6,7 @@
     <title>Insight - PeakFinance</title>
     <link rel="icon" type="image/svg+xml" href="/public/peakfinance-icon-brand%201.svg" />
     <link rel="stylesheet" href="<%= env.BASEURL_VITE %>/public/css/input.css">
-    <link rel="stylesheet" href="/css/main.css" />
+    <link rel="stylesheet" href="/public/css/main.css" />
     <script type="module" src="<%= env.BASEURL_VITE %>/@vite/client"></script>
   </head>
   <body class="min-h-screen flex text-white bg-gradient-to-br from-[#020617] via-[#0f172a] to-[#020617]">
@@ -16,60 +16,27 @@
       <header class="page-header">
         <div>
           <h1 class="page-title">Insight</h1>
-          <p class="page-subtitle">Wawasan singkat untuk membantu kebiasaan finansialmu.</p>
         </div>
+        <a class="primary-action" href="/?buat=transaksi">+ Transaksi</a>
       </header>
-
-      <section class="insight-feature finance-card">
-        <div>
-          <span class="insight-badge">Rekomendasi minggu ini</span>
-          <h2>Mulai dari kebiasaan kecil yang bisa kamu jaga</h2>
-          <p>Evaluasi satu kategori pengeluaran terbesar, lalu tentukan batas realistis untuk minggu berikutnya.</p>
-        </div>
-        <div class="insight-feature-icon" aria-hidden="true">
-          <i class="fa-solid fa-chart-simple"></i>
-        </div>
-      </section>
-
-      <section class="insight-list" aria-label="Daftar insight">
-        <article class="insight-card insight-article">
-          <div class="insight-image">
-            <img src="https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=900&q=80"
-              alt="Catatan dan kalkulator untuk mengatur anggaran" loading="lazy" />
-          </div>
-          <div class="insight-content">
-            <span class="insight-badge">Pengeluaran</span>
-            <h2>Kenali kebocoran kecil dalam anggaran</h2>
-            <p>Pengeluaran rutin bernilai kecil bisa menumpuk. Kelompokkan transaksi agar pola tersebut mudah terlihat.</p>
-            <span class="insight-status"><i class="fa-regular fa-clock" aria-hidden="true"></i> 3 menit baca</span>
-          </div>
-        </article>
-
-        <article class="insight-card insight-article">
-          <div class="insight-image">
-            <img src="https://images.unsplash.com/photo-1579621970563-ebec7560ff3e?auto=format&fit=crop&w=900&q=80"
-              alt="Uang dan rencana tabungan" loading="lazy" />
-          </div>
-          <div class="insight-content">
-            <span class="insight-badge">Tabungan</span>
-            <h2>Buat target yang terasa mungkin dicapai</h2>
-            <p>Pecah target besar menjadi setoran mingguan agar progres lebih jelas dan motivasi tetap terjaga.</p>
-            <span class="insight-status"><i class="fa-regular fa-clock" aria-hidden="true"></i> 4 menit baca</span>
-          </div>
-        </article>
-
-        <article class="insight-card insight-article">
-          <div class="insight-image">
-            <img src="https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=900&q=80"
-              alt="Analisis finansial di atas meja kerja" loading="lazy" />
-          </div>
-          <div class="insight-content">
-            <span class="insight-badge">Perencanaan</span>
-            <h2>Tinjau kondisi keuangan secara berkala</h2>
-            <p>Luangkan beberapa menit setiap akhir pekan untuk mengecek saldo, pengeluaran, dan progres target.</p>
-            <span class="insight-status"><i class="fa-regular fa-clock" aria-hidden="true"></i> 3 menit baca</span>
-          </div>
-        </article>
+      <%- include('components/insights') %>
+      <section class="reading">
+        <h2>Panduan singkat</h2>
+        <details>
+          <summary>Bagaimana membaca tren belanja?</summary>
+          <p>Bandingkan dua periode 30 hari. Buka transaksi dan cari pembelian satu kali, seperti buku semester baru. Pisahkan biaya itu saat memperkirakan pengeluaran rutin.</p>
+          <a href="/transaksi">Cek riwayat →</a>
+        </details>
+        <details>
+          <summary>Berapa yang perlu disisihkan tiap minggu?</summary>
+          <p>Kurangi target dengan tabungan saat ini, lalu bagi sisanya dengan jumlah minggu yang tersedia. Jika masih kurang Rp120.000 dan tersisa enam minggu, rata-ratanya Rp20.000 per minggu.</p>
+          <a href="/target">Lihat target →</a>
+        </details>
+        <details>
+          <summary>Kenapa saldo dan setoran berbeda?</summary>
+          <p>Saldo menghitung pemasukan dikurangi pengeluaran. Setoran menandai uang yang dialokasikan ke target. Catat setoran sekali lewat menu tabungan agar pengeluaran tidak terhitung ganda.</p>
+          <a href="/?buat=tabungan">Catat setoran →</a>
+        </details>
       </section>
     </main>
   </body>

@@ -1,12 +1,14 @@
 <script src="/public/js/session.js"></script>
-<link rel="stylesheet" href="/css/sidebar.css">
+<link rel="stylesheet" href="/public/css/sidebar.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<link href="https://fonts.googleapis.com/css2?family=Clash+Display:wght@400;500;600;700&family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/public/css/peak.css">
+<script defer src="/public/js/peaks.js"></script>
 <script src="/public/js/preferences.js"></script>
 
 <button class="mobile-menu-btn" id="mobileMenuBtn" type="button"
     aria-label="Buka menu navigasi" aria-controls="appSidebar" aria-expanded="false">
-    <i class="fa-solid fa-bars" aria-hidden="true"></i>
+    <span class="menu-lines" aria-hidden="true"></span>
 </button>
 
 <div class="sidebar-overlay" id="sidebarOverlay" aria-hidden="true"></div>
@@ -23,7 +25,7 @@
                 <i class="fa-solid fa-angles-left" aria-hidden="true"></i>
             </button>
             <button id="mobileCloseBtn" type="button" class="sidebar-close" aria-label="Tutup menu navigasi">
-                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                <span aria-hidden="true">×</span>
             </button>
         </div>
 
@@ -82,7 +84,8 @@
         const isMobile = () => window.innerWidth <= 1024;
 
         links.forEach(link => {
-            const isCurrent = link.getAttribute('href') === currentPath;
+            const href = link.getAttribute('href');
+            const isCurrent = href === currentPath || (href === '/transaksi' && currentPath.startsWith('/transaksi/'));
             link.classList.toggle('active', isCurrent);
             if (isCurrent) link.setAttribute('aria-current', 'page');
         });

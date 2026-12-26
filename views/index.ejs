@@ -6,10 +6,9 @@
     <title>Dashboard - PeakFinance</title>
     <link rel="icon" type="image/svg+xml" href="/public/peakfinance-icon-brand%201.svg" />
     <link rel="stylesheet" href="<%= env.BASEURL_VITE %>/public/css/input.css">
-    <link rel="stylesheet" href="/css/main.css" />
+    <link rel="stylesheet" href="/public/css/main.css" />
     <script type="module" src="<%= env.BASEURL_VITE %>/@vite/client"></script>
     <script src="/public/js/financeSummary.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   </head>
 
   <body
@@ -27,35 +26,9 @@
       <div class="page-header">
         <div>
           <h1 class="page-title">Dashboard</h1>
-          <p class="page-subtitle">Ringkasan kondisi keuanganmu hari ini.</p>
+          <p id="greeting" class="dashboard-greeting">Selamat datang</p>
         </div>
-
-        <div
-          class="flex items-center gap-3 bg-[#020617] border border-gray-800 px-4 py-2 rounded-xl"
-        >
-          <span class="page-header-action-label text-sm text-gray-400">Catat uangmu di sini</span>
-          <button
-            type="button"
-            onclick="openModal()"
-            aria-label="Tambah transaksi"
-            class="w-10 h-10 bg-green-500 rounded-xl text-black text-lg font-bold hover:scale-105 transition"
-          >
-            +
-          </button>
-        </div>
-      </div>
-
-      <!-- HERO -->
-      <div class="dashboard-hero">
-        <h2 class="dashboard-greeting" id="greeting">
-          Memuat..
-        </h2>
-
-        <div class="text-right">
-          <p class="text-xs text-gray-400">Awas pinjol ilegal!</p>
-          <p class="text-green-400 font-semibold text-sm">Siap nabung lagi?</p>
-          <p class="text-xs text-gray-500">Bagi THR dong...</p>
-        </div>
+        <button class="primary-action" type="button" onclick="openModal()" aria-label="Tambah transaksi">+ Transaksi</button>
       </div>
 
       <!-- Card bagian atas -->
@@ -64,6 +37,7 @@
         <div
           class="finance-card dashboard-balance-card bg-gradient-to-r from-[#020617] to-[#0f172a] p-6"
         >
+          <canvas class="peaks" aria-hidden="true"></canvas>
           <p class="text-xs text-gray-400 mb-2 tracking-wide">
             SALDO SAAT INI
           </p>
@@ -116,69 +90,18 @@
             <div
               class="relative w-24 h-24 flex items-center justify-center mb-3"
             >
-              <canvas id="scoreChart"></canvas>
+              <div id="scoreChart" role="img" aria-label="Skor keuangan"><span>—</span></div>
             </div>
 
             <p id="labelKeuangan" class="font-semibold text-sm">Memuat...</p>
-            <p id="titleKeuangan" class="text-xs text-gray-400">Memuat...</p>
           </div>
         </div>
       </div>
 
-      <div class="mb-4" data-personal-section="insights">
-        <h2 class="text-xl font-semibold">What's New?</h2>
-        <p class="text-sm text-gray-400">Insight Terbaru</p>
-        <p class="text-xs text-gray-500">Dalam satu bulan terakhir</p>
-      </div>
-
-      <div class="responsive-grid-4" data-personal-section="insights">
-        <div
-          class="insight-card relative p-5 hover:border-green-400 hover:-translate-y-1 transition"
-        >
-          <div
-            class="absolute -top-3 right-6 w-4 h-4 bg-green-400 rounded-full"
-          ></div>
-          <h3 class="font-semibold mb-2">Tips Menghindari Pajak (Legal)</h3>
-          <p class="text-xs text-gray-400">Ditulis oleh Rahmantyo</p>
-          <p class="text-xs text-gray-400 mb-2">Dibaca 10.045 kali</p>
-          <p class="text-sm text-gray-300">Preview artikel...</p>
-        </div>
-
-        <div
-          class="insight-card relative p-5 hover:border-green-400 hover:-translate-y-1 transition"
-        >
-          <div
-            class="absolute -top-3 right-6 w-4 h-4 bg-green-400 rounded-full"
-          ></div>
-          <h3 class="font-semibold mb-2">Indonesia Miskin?</h3>
-          <p class="text-xs text-gray-400">Ditulis oleh Kok Bisa?</p>
-          <p class="text-xs text-gray-400 mb-2">Dibaca 7.592 kali</p>
-          <p class="text-sm text-gray-300">Preview artikel...</p>
-        </div>
-
-        <div
-          class="insight-card relative p-5 hover:border-green-400 hover:-translate-y-1 transition"
-        >
-          <div
-            class="absolute -top-3 right-6 w-4 h-4 bg-green-400 rounded-full"
-          ></div>
-          <h3 class="font-semibold mb-2">Strategi ke Jerman</h3>
-          <p class="text-xs text-gray-400">Ditulis oleh Schmitz</p>
-          <p class="text-xs text-gray-400 mb-2">Dibaca 9.010 kali</p>
-          <p class="text-sm text-gray-300">Preview artikel...</p>
-        </div>
-
-        <div
-          class="insight-card relative p-5 hover:border-green-400 hover:-translate-y-1 transition"
-        >
-          <div
-            class="absolute -top-3 right-6 w-4 h-4 bg-green-400 rounded-full"
-          ></div>
-          <h3 class="font-semibold mb-2">Biografi Elon Musk</h3>
-          <p class="text-xs text-gray-400">Ditulis oleh Benjamin</p>
-          <p class="text-xs text-gray-400 mb-2">Dibaca 6.258 kali</p>
-          <p class="text-sm text-gray-300">Preview artikel...</p>
-        </div>
+      <%- include('components/insights') %>
+      <div class="quick-links">
+        <a href="/transaksi"><i class="fa-solid fa-wallet"></i> Riwayat transaksi <span>→</span></a>
+        <a href="/?buat=tabungan"><i class="fa-solid fa-piggy-bank"></i> Catat setoran <span>→</span></a>
       </div>
     </main>
 
@@ -411,7 +334,7 @@
             <div
               class="rounded-2xl border border-green-400/30 bg-green-400/5 p-4 text-center"
             >
-              <p class="text-xs text-gray-400 mb-2">Saldo Tabungan Saat Ini</p>
+              <p class="text-xs text-gray-400 mb-2">Saldo saat ini</p>
               <h2 id="modalBalance" class="balance-value text-3xl font-bold text-gray-400">
                 Memuat..
               </h2>
@@ -550,7 +473,15 @@
         document.getElementById("greeting").textContent = greeting + data.user.username;
       }
 
-      initializeGreeting();
+      initializeGreeting().catch(() => {});
+      const createMode = new URLSearchParams(window.location?.search).get('buat');
+      if (['transaksi', 'tabungan'].includes(createMode)) {
+        document.addEventListener('DOMContentLoaded', () => {
+          openModal();
+          if (createMode === 'tabungan') showPage(2);
+          history.replaceState(null, '', '/');
+        });
+      }
 
       function formatRupiah(el) {
         let rawValue = el.value.replace(/[^0-9]/g, "");
@@ -699,115 +630,6 @@
           el.style.animation = "toastOut 0.3s ease forwards";
           clearTimeout(timeout);
           setTimeout(() => el.remove(), 300);
-        }
-      }
-
-      //chart doughnut
-      let scoreChart;
-      document.addEventListener("DOMContentLoaded", function () {
-        const ctx = document.getElementById("scoreChart").getContext("2d");
-        scoreChart = new Chart(ctx, {
-          type: "doughnut",
-          data: {
-            labels: ["Skor Keuangan", "Sisa Target"],
-            datasets: [
-              {
-                data: [0, 0],
-                backgroundColor: ["#4ade80", "#1e293b"],
-                borderColor: ["#22c55e", "#334155"],
-                borderWidth: 1,
-                circumference: 360,
-                rotation: 0,
-              },
-            ],
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: true,
-            cutout: "70%",
-            plugins: {
-              legend: {
-                display: false,
-              },
-              tooltip: {
-                enabled: false,
-              },
-            },
-          },
-          plugins: [
-            {
-              id: "textCenter",
-              beforeDatasetsDraw(chart) {
-                const { width, height, ctx } = chart;
-                ctx.restore();
-
-                const score = chart.data.datasets[0].data[0];
-                const fontSize = (height / 80).toFixed(2);
-                ctx.font = `bold ${fontSize}em sans-serif`;
-                ctx.textBaseline = "middle";
-
-                ctx.fillStyle = chart.data.datasets[0].backgroundColor[0];
-
-                const text = score + "%";
-                const textX = Math.round(
-                  (width - ctx.measureText(text).width) / 2,
-                );
-                const textY = height / 2;
-
-                ctx.fillText(text, textX, textY);
-                ctx.save();
-              },
-            },
-          ],
-        });
-      });
-
-      function updateChartScore(percentage) {
-        if (scoreChart) {
-          const remaining = 100 - percentage;
-
-          let color = "#4ade80";
-          let borderColor = "#22c55e";
-          let rating = "HEMAT";
-          let className =
-            "text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded-lg border border-green-500/30";
-          let label = "Sehat Banget 🔥";
-          let title = "Saver Master";
-          let bgClass =
-            "bg-gradient-to-br from-green-500/20 to-transparent border border-green-500/30 rounded-2xl p-5 h-[220px] flex flex-col shadow-lg";
-
-          if (percentage <= 40) {
-            color = "#ef4444";
-            borderColor = "#dc2626";
-            rating = "BOROS";
-            className =
-              "text-xs bg-red-500/20 text-red-400 px-2 py-1 rounded-lg border border-red-500/30";
-            label = "Jaga Uangmu❗";
-            title = "Saver Beginner";
-            bgClass =
-              "bg-gradient-to-br from-red-500/20 to-transparent border border-red-500/30 rounded-2xl p-5 h-[220px] flex flex-col shadow-lg";
-          } else if (percentage <= 70) {
-            color = "#f59e0b";
-            borderColor = "#d97706";
-            rating = "HAMPIR";
-            className =
-              "text-xs bg-yellow-500/20 text-yellow-400 px-2 py-1 rounded-lg border border-yellow-500/30";
-            label = "Ingat Tujuanmu ⚠️";
-            title = "Saver Intermediate";
-            bgClass =
-              "bg-gradient-to-br from-yellow-500/20 to-transparent border border-yellow-500/30 rounded-2xl p-5 h-[220px] flex flex-col shadow-lg";
-          }
-
-          scoreChart.data.datasets[0].data = [percentage, remaining];
-          scoreChart.data.datasets[0].backgroundColor[0] = color;
-          scoreChart.data.datasets[0].borderColor[0] = borderColor;
-          document.getElementById("ratingKeuangan").textContent = `${rating}`;
-          document.getElementById("ratingKeuangan").className = className;
-          document.getElementById("labelKeuangan").textContent = `${label}`;
-          document.getElementById("titleKeuangan").textContent = `${title}`;
-          document.getElementById("scoreCard").className = bgClass;
-
-          scoreChart.update();
         }
       }
 
@@ -1042,7 +864,7 @@
       }
 
       function fetchAndRenderBalance() {
-        return renderFinanceSummary(updateChartScore);
+        return renderFinanceSummary();
       }
       fetchAndRenderBalance();
     </script>

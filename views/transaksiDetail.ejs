@@ -7,7 +7,7 @@
     <link rel="icon" type="image/svg+xml" href="/public/peakfinance-icon-brand%201.svg" />
     <link rel="stylesheet" href="<%= env.BASEURL_VITE %>/public/css/input.css">
     <script type="module" src="<%= env.BASEURL_VITE %>/@vite/client"></script>
-    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/public/css/main.css">
   </head>
 
   <body class="min-h-screen flex text-white bg-gradient-to-br from-[#020617] via-[#0f172a] to-[#020617]">
@@ -50,7 +50,7 @@
               <p class="mt-2 text-sm text-gray-400"><%= formattedDate %></p>
             </div>
             <div class="sm:text-right">
-              <p class="text-3xl font-bold <%= isPositive ? 'text-green-400' : 'text-red-400' %>">
+              <p class="private-value text-3xl font-bold <%= isPositive ? 'text-green-400' : 'text-red-400' %>">
                 <%= isPositive ? '+' : '-' %> Rp<%= formattedAmount %>
               </p>
               <button

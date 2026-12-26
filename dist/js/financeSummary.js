@@ -18,13 +18,40 @@ function financialScore({ balance, income, expense }) {
     return score;
 }
 
-async function renderFinanceSummary(updateScore) {
+function renderScore(summary) {
+    const score = summary && (summary.income || summary.expense) ? financialScore(summary) : null;
+    const ring = document.getElementById('scoreChart');
+    const rating = document.getElementById('ratingKeuangan');
+    const label = document.getElementById('labelKeuangan');
+    let color = '#68e6cb';
+    if (score === null) {
+        rating.textContent = '—';
+        label.textContent = summary ? 'Belum ada data arus kas' : 'Skor belum tersedia';
+    } else if (score <= 40) {
+        color = '#ff9c97';
+        rating.textContent = 'RENDAH';
+        label.textContent = 'Tinjau pengeluaran';
+    } else if (score <= 70) {
+        color = '#ffd489';
+        rating.textContent = 'CUKUP';
+        label.textContent = 'Pantau arus kas';
+    } else {
+        rating.textContent = 'BAIK';
+        label.textContent = 'Arus kas positif';
+    }
+    ring.querySelector('span').textContent = score ?? '—';
+    ring.setAttribute('aria-label', score === null ? label.textContent : 'Skor ' + score + ' dari 100');
+    ring.style.setProperty('--progress', (score ?? 0) + '%');
+    document.getElementById('scoreCard').style.setProperty('--score-color', color);
+}
+
+async function renderFinanceSummary() {
     const balances = document.querySelectorAll('#balance, .balance-value');
     try {
         const response = await apiFetch('/finance/balance');
         if (!response.ok) throw new Error('Gagal memuat saldo');
         const summary = await response.json();
-        updateScore(financialScore(summary));
+        renderScore(summary);
         for (const el of balances) {
             el.textContent = rupiahFormatter.format(summary.balance);
             el.classList.remove('text-gray-400');
@@ -35,6 +62,7 @@ async function renderFinanceSummary(updateScore) {
         document.getElementById('totalPemasukan').textContent = '+' + formatRupiahRingkas(summary.income);
         document.getElementById('totalPengeluaran').textContent = '-' + formatRupiahRingkas(summary.expense);
     } catch (error) {
+        renderScore(null);
         for (const el of balances) el.textContent = 'Saldo gagal dimuat';
         for (const id of ['targetAmount', 'totalPemasukan', 'totalPengeluaran']) {
             document.getElementById(id).textContent = '—';

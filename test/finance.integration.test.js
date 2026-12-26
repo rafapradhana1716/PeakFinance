@@ -114,6 +114,16 @@ test('HTTP dan MariaDB pada skema uji terisolasi', { skip: !process.env.PEAK_TES
             assert.equal((await request('/finance/statistics?days=999', 'GET', undefined, mine)).status, 400);
         });
 
+        await t.test('insight merangkum dua periode dan memisahkan data antar akun', async () => {
+            const report = await request('/insight', 'GET', undefined, mine);
+            assert.equal(report.status, 200);
+            const html = await report.text();
+            assert.match(html, /Komposisi pengeluaran/);
+            assert.match(html, /100\.000/);
+            const empty = await request('/insight', 'GET', undefined, other);
+            assert.match(await empty.text(), /Belum ada catatan/);
+        });
+
         await t.test('melepas koneksi sebelum storage selesai dan mencoba ulang penghapusan', async () => {
             const [txn] = await admin.query("SELECT id, user_id FROM transactions WHERE name='Awal'");
             const path = txn.user_id + '/550e8400-e29b-41d4-a716-446655440000.png';

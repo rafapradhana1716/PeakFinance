@@ -1,10 +1,11 @@
+import { renderInsights } from '../lib/insights.js';
 import express from 'express';
 import db from '../config/database.js';
 import { requirePageSession } from '../middleware/auth.js';
 const router = express.Router();
 
 router.get('/', (req, res) => {
-  return req.user ? res.render('index', { page: 'home' }) : res.render('landing', { page: 'landing' });
+  return req.user ? renderInsights(req, res) : res.render('landing', { page: 'landing' });
 });
 
 router.get('/analisis', requirePageSession, (req, res) => {
@@ -56,9 +57,7 @@ router.get('/profil', requirePageSession, (req, res) => {
   res.redirect('/pengaturan');
 });
 
-router.get('/insight', requirePageSession, (req, res) => {
-  res.render('insight', { page: 'insight' });
-});
+router.get('/insight', requirePageSession, renderInsights);
 
 router.get('/laporan', requirePageSession, (req, res) => res.redirect('/analisis'));
 

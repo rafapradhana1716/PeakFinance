@@ -1,0 +1,59 @@
+<% const report = locals.insights;
+   const money = value => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(value);
+   const compact = page === 'home';
+%>
+<section class="snapshot" data-personal-section="<%= compact ? 'insights' : 'report' %>">
+  <div class="snapshot-heading">
+    <h2><%= compact ? 'Insight 30 hari' : '30 hari terakhir' %></h2>
+    <% if (compact) { %><a href="/insight">Lihat semua <span aria-hidden="true">↗</span></a><% } %>
+  </div>
+  <% if (!report) { %>
+    <div class="app-panel report-empty">Insight belum bisa dimuat. <a href="/insight">Coba lagi</a></div>
+  <% } else if (!report.income && !report.expense && !report.saving) { %>
+    <div class="app-panel report-empty">
+      <h3>Belum ada catatan dalam 30 hari terakhir</h3>
+      <a href="/?buat=transaksi">Catat transaksi pertama <span aria-hidden="true">→</span></a>
+    </div>
+  <% } else {
+      const top = report.categories[0];
+      const delta = report.expense - report.previous;
+      const net = report.income - report.expense;
+  %>
+  <div class="report-grid">
+    <a class="report-card app-panel" href="/analisis">
+      <span><i class="fa-solid fa-chart-pie"></i> Pengeluaran terbesar</span>
+      <strong><%= top ? top.name : 'Belum tercatat' %></strong>
+      <small><% if (top) { %><span class="private-value"><%= money(top.amount) %></span> · <%= Math.round(top.amount / report.expense * 100) %>% dari total<% } else { %>Pilih kategori saat mencatat belanja.<% } %></small>
+    </a>
+    <a class="report-card app-panel" href="/transaksi">
+      <span><i class="fa-solid fa-arrow-trend-up"></i> Total pengeluaran</span>
+      <strong class="private-value"><%= money(report.expense) %></strong>
+      <small><%= report.previous ? (delta === 0 ? 'Sama dengan 30 hari sebelumnya' : (delta > 0 ? 'Naik ' : 'Turun ') + (Math.abs(delta) / report.previous * 100).toLocaleString('id-ID', {maximumFractionDigits:1}) + '% dari 30 hari sebelumnya') : 'Belum ada pembanding periode lalu' %></small>
+    </a>
+    <a class="report-card app-panel" href="/target">
+      <span><i class="fa-solid fa-bullseye"></i> Setoran tabungan</span>
+      <strong class="private-value"><%= money(report.saving) %></strong>
+      <small><%= report.saving ? 'Pantau progres tiap target' : 'Pilih target untuk mulai menabung' %></small>
+    </a>
+  </div>
+  <% if (!compact) { %>
+    <div class="report-detail">
+      <article class="app-panel">
+        <h3>Komposisi pengeluaran</h3>
+        <% if (!top) { %><p>Belum ada pengeluaran dalam periode ini.</p><% } %>
+        <% report.categories.slice(0, 5).forEach(item => { %>
+          <div class="breakdown"><span><%= item.name %></span><b class="private-value"><%= money(item.amount) %></b></div>
+          <meter max="<%= report.expense %>" value="<%= item.amount %>" aria-label="<%= item.name %>"></meter>
+        <% }) %>
+        <% if (report.categories.length > 5) { %><small>Menampilkan lima kategori terbesar.</small><% } %>
+      </article>
+      <article class="app-panel">
+        <h3>Selisih pemasukan dan pengeluaran</h3>
+        <strong class="private-value"><%= money(net) %></strong>
+        <p><%= net < 0 ? 'Pengeluaran melampaui pemasukan tercatat. Cek kembali transaksi terbesar di kategori ' + top.name + '.' : net > 0 ? 'Pemasukan tercatat lebih besar. Cek progres target sebelum menentukan setoran berikutnya.' : 'Pemasukan dan pengeluaran tercatat seimbang.' %></p>
+        <small>Setoran tabungan dihitung terpisah.</small>
+        <a href="<%= net < 0 ? '/transaksi' : '/target' %>"><%= net < 0 ? 'Tinjau transaksi' : 'Lihat target' %> →</a>
+      </article>
+    </div>
+  <% } } %>
+</section>
