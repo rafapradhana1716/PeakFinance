@@ -82,8 +82,9 @@
         if(!goalsList) return;
 
         try {
-          const respone = await fetch('/savings/goals');
-          const data = await respone.json();
+          const response = await apiFetch('/savings/goals');
+          if (!response.ok) throw new Error('Gagal memuat target.');
+          const data = await response.json();
 
           if(data.success && data.goals && data.goals.length > 0) {
             goalsList.innerHTML = '';
@@ -101,10 +102,10 @@
               goalItem.innerHTML = `
                 <div class="goal-item-header">
                   <div class="min-w-0">
-                    <p class="goal-title">${goal.title}</p>
+                    <p class="goal-title"></p>
                     <p class="text-xs text-gray-500 mt-1">${percentage}% tercapai</p>
                   </div>
-                  <button class="goal-btn px-3 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 transition" onclick="updateTarget(${goal.id})">
+                  <button class="goal-btn px-3 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 transition">
                     Jadikan utama
                   </button>
                 </div>
@@ -119,6 +120,8 @@
                   <span>dari ${formatRupiah(target)}</span>
                 </div>
               `;
+              goalItem.querySelector(".goal-title").textContent = goal.title;
+              goalItem.querySelector("button").addEventListener("click", () => updateTarget(goal.id));
               goalsList.appendChild(goalItem);
             });
           } else {
@@ -133,7 +136,7 @@
       async function fetchAndRenderCalendar() {
         const grid = document.getElementById('calendar-grid');
         try {
-          const response = await fetch('/savings/transactions');
+          const response = await apiFetch('/savings/transactions');
           const result = await response.json();
           const savingData = {};
 
@@ -173,7 +176,7 @@
       }
 
       async function updateTarget(goalId) {
-        const response = await fetch(`/savings/goals/${goalId}`, {
+        const response = await apiFetch(`/savings/goals/${goalId}`, {
           method: 'PATCH'
         });
 
@@ -217,9 +220,7 @@
       <div style="font-weight:600; margin-bottom:2px">
         ${type === "success" ? "Berhasil" : "Gagal"}
       </div>
-      <div style="font-size:13px; color:var(--app-muted)">
-        ${message}
-      </div>
+      <div class="toast-message" style="font-size:13px; color:var(--app-muted)"></div>
     </div>
 
     <button class="toast-close">✖</button>
@@ -227,6 +228,7 @@
     <div class="toast-progress"></div>
   `;
 
+        toast.querySelector(".toast-message").textContent = message;
         const progress = toast.querySelector(".toast-progress");
         progress.style.animationDuration = duration + "ms";
 

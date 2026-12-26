@@ -226,7 +226,7 @@
               payload.removeAttachment = false;
             }
 
-            const response = await fetch('/trx/transactions/<%= transaction.id %>', {
+            const response = await apiFetch('/trx/transactions/<%= transaction.id %>', {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(payload),

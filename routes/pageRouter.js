@@ -1,34 +1,21 @@
 import express from 'express';
 import db from '../config/database.js';
-import { verifyToken } from '../middleware/auth.js';
+import { requirePageSession } from '../middleware/auth.js';
 const router = express.Router();
 
 router.get('/', (req, res) => {
-  const token = req.cookies.token;
-
-  if (!token) {
-    return res.render('landing', { page: 'landing' });
-  }
-
-  try {
-    return res.render('index', {
-      page: 'home'
-    });
-  } catch (err) {
-    res.clearCookie('token');
-    return res.render('landing', { page: 'landing' });
-  }
+  return req.user ? res.render('index', { page: 'home' }) : res.render('landing', { page: 'landing' });
 });
 
-router.get('/analisis', verifyToken, (req, res) => {
+router.get('/analisis', requirePageSession, (req, res) => {
   res.render('analitik', { page: 'analisis' });
 });
 
-router.get('/transaksi', verifyToken, async (req, res) => {
+router.get('/transaksi', requirePageSession, async (req, res) => {
   res.render('transaksi', { page: 'transaksi' });
 });
 
-router.get('/transaksi/:id', verifyToken, async (req, res) => {
+router.get('/transaksi/:id', requirePageSession, async (req, res) => {
   if (!/^\d+$/.test(req.params.id)) {
     return res.status(404).render('transaksiDetail', {
       page: 'transaksi',
@@ -61,50 +48,21 @@ router.get('/transaksi/:id', verifyToken, async (req, res) => {
   }
 });
 
-router.get('/target', verifyToken, (req, res) => {
+router.get('/target', requirePageSession, (req, res) => {
   res.render('targetTabungan', { page: 'target' });
 });
 
-router.get('/profil', verifyToken, (req, res) => {
-  res.render('profile', { page: 'profil' });
+router.get('/profil', requirePageSession, (req, res) => {
+  res.redirect('/pengaturan');
 });
 
-router.get('/insight', verifyToken, (req, res) => {
+router.get('/insight', requirePageSession, (req, res) => {
   res.render('insight', { page: 'insight' });
 });
 
-router.get('/laporan', verifyToken, (req, res) => {
+router.get('/laporan', requirePageSession, (req, res) => res.redirect('/analisis'));
 
-  const transaksi = [
-    { nama: "Gaji", tipe: "masuk", jumlah: 5000000, tanggal: "2026-04-01" },
-    { nama: "Belanja", tipe: "keluar", jumlah: 2000000, tanggal: "2026-04-02" }
-  ];
-
-  let pemasukan = 0;
-  let pengeluaran = 0;
-
-  transaksi.forEach(t => {
-    if (t.tipe === "masuk") pemasukan += t.jumlah;
-    else pengeluaran += t.jumlah;
-  });
-
-  const saldo = pemasukan - pengeluaran;
-
-  res.render('laporan', {
-    page: 'laporan',
-    user: req.user || {
-      firstname: "Guest",
-      lastname: "",
-      username: "guest"
-    },
-    transaksi,
-    pemasukan,
-    pengeluaran,
-    saldo
-  });
-});
-
-router.get('/pengaturan', verifyToken, (req, res) => {
+router.get('/pengaturan', requirePageSession, (req, res) => {
   res.render('pengaturan', {
     page: 'pengaturan',
     user: req.user || {
@@ -116,12 +74,12 @@ router.get('/pengaturan', verifyToken, (req, res) => {
 });
 
 router.get("/login", (req, res) => {
-  if (req.cookies.token) return res.redirect('/');
+  if (req.user) return res.redirect('/');
   res.render("auth/login", { page: "login" });
 });
 
 router.get("/register", (req, res) => {
-  if (req.cookies.token) return res.redirect('/');
+  if (req.user) return res.redirect('/');
   res.render("auth/register", { page: "register" });
 });
 

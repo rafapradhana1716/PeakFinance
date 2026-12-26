@@ -1,6 +1,7 @@
 import express from "express";
 import bcrypt from "bcrypt";
 import db from "../config/database.js";
+import { sessionSecret } from '../config/session.js';
 import jwt from "jsonwebtoken";
 import { verifyToken } from "../middleware/auth.js";
 import rateLimit from "express-rate-limit";
@@ -16,19 +17,28 @@ const authLimiter = rateLimit({
     legacyHeaders: false,
 });
 
-router.post("/login", authLimiter, async (req, res) => {
-    const { username, password, rememberMe } = req.body
+function setSessionCookie(res, id, username, seconds) {
+    const token = jwt.sign({ id, username }, sessionSecret, { expiresIn: seconds, algorithm: 'HS256' });
+    res.cookie('token', token, {
+        httpOnly: true, secure: true, sameSite: 'strict', maxAge: seconds * 1000
+    });
+}
 
-    if(!username || !password) {
+router.post("/login", authLimiter, async (req, res) => {
+    const { username, password, rememberMe } = req.body || {};
+
+    if(typeof username !== 'string' || !username.trim() || typeof password !== 'string' || !password) {
         return res.status(400).json({ message: "Email dan Password wajib diisi!" });
     }
 
     try {
+        const identity = username.trim();
+        const lookup = identity.includes('@') ? 'email' : 'username';
         const rows = await db.query(
-            'SELECT * FROM users WHERE email = ? OR username = ?', [username, username]
+            `SELECT id, username, pass FROM users WHERE ${lookup} = ? LIMIT 2`, [identity]
         );
 
-        if(rows.length === 0) {
+        if(rows.length !== 1) {
             return res.status(400).json({ message: "Email atau Password salah!" })
         }
 
@@ -39,26 +49,8 @@ router.post("/login", authLimiter, async (req, res) => {
             return res.status(400).json({ message: "Email atau Password salah!" });
         }
 
-        const payload = {
-            id: user.id,
-            username: user.username
-        };
-
-        const isRemembered = rememberMe === 'true';
-        const shortDuration = 60 * 60;
-        const longDuration = 7 * 24 * 60 * 60;
-        const selectedDuration = isRemembered ? longDuration : shortDuration;
-
-        const token = jwt.sign(payload, process.env.JWT_SECRET, {
-            expiresIn: selectedDuration
-        });
-
-        res.cookie('token', token, {
-            httpOnly: true,
-            secure: true,
-            sameSite: 'strict',
-            maxAge: selectedDuration * 1000
-        });
+        const remembered = rememberMe === true || rememberMe === 'true';
+        setSessionCookie(res, user.id, user.username, remembered ? 7 * 86400 : 3600);
 
         return res.status(200).json({ message: 'Login berhasil' });
 
@@ -69,53 +61,32 @@ router.post("/login", authLimiter, async (req, res) => {
 });
 
 router.post("/register", authLimiter, async (req, res) => {
-    const { email, username, firstname, lastname, password } = req.body
-    
-    if(!email || !username || !password || !firstname || !lastname) {
-        return res.status(400).json({ message: "Semua field wajib diisi!" });
+    const body = req.body || {};
+    const fields = ['email', 'username', 'firstname', 'lastname'];
+    if (fields.some(key => typeof body[key] !== 'string' || !body[key].trim())) {
+        return res.status(400).json({ message: 'Semua field wajib diisi!' });
     }
-    
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if(!emailRegex.test(email)) {
-        return res.status(400).json({ message: "Format email tidak valid!" });
+    const [email, username, firstname, lastname] = fields.map(key => body[key].trim());
+    const password = body.password;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255 ||
+        !/^[A-Za-z0-9._-]{1,50}$/.test(username) || firstname.length > 60 || lastname.length > 60) {
+        return res.status(400).json({ message: 'Periksa email, nama (maks. 60), dan username (1–50 huruf, angka, titik, garis bawah, atau tanda hubung).' });
     }
-    if(password.length < 8) {
-        return res.status(400).json({ message: "Password harus lebih dari 8 karakter" });
+    if (typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password) > 72) {
+        return res.status(400).json({ message: 'Password minimal 8 karakter dan maksimal 72 byte.' });
     }
-    const hashPass = await bcrypt.hash(password, 10);
-
     try {
-        const existedUser = await db.query(
-            'SELECT * FROM users WHERE email = ?', [email]
-        );
-
-        if (existedUser.length > 0) {
-            return res.status(400).json({ message: "Email terdaftar!" });
-        }
-
+        const hashPass = await bcrypt.hash(password, 10);
         const result = await db.query(
             'INSERT INTO users (email, username, firstname, lastname, pass) VALUES (?, ?, ?, ?, ?)', [email, username, firstname, lastname, hashPass]
         );
-        const newUserId = Number(result.insertId);
-
-        const payload = {
-            id:  newUserId,
-            username: username
-        };
-
-        const token = jwt.sign(payload, process.env.JWT_SECRET, {
-            expiresIn: "1h"
-        });
-
-        res.cookie('token', token, {
-            httpOnly: true,
-            secure: true,
-            sameSite: 'strict',
-            maxAge: 3600000
-        });
+        setSessionCookie(res, Number(result.insertId), username, 3600);
 
         return res.status(200).json({ message: 'Registrasi berhasil' });
     } catch (error) {
+        if (error.code === 'ER_DUP_ENTRY') {
+            return res.status(409).json({ message: 'Email atau username sudah digunakan.' });
+        }
         console.error(error);
         res.status(500).json({ message: "Gagal registrasi user!" });
     }

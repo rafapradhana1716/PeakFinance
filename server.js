@@ -5,9 +5,11 @@ import transactionRouter from './routes/transactionsRouter.js';
 import financeRouter from './routes/financeRouter.js';
 import savingsRouter from './routes/savingsRouter.js';
 import 'dotenv/config';
+import { loadSession } from './middleware/auth.js';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
-import path from 'path';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -75,12 +77,15 @@ if (isProd) {
 app.use('/public', express.static(path.resolve('public')));
 app.use(express.static(path.resolve('dist')));
 
+app.use(loadSession);
 app.use("/auth", usersRouter);
 app.use("/trx", transactionRouter);
 app.use("/finance", financeRouter);
 app.use("/savings", savingsRouter);
 app.use("/", pageRouter);
 
-app.listen(port, () => {
-    console.log(`Server is running at http://localhost:${port}`);
-});
+export default app;
+
+if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+    app.listen(port, () => console.log(`Server is running at http://localhost:${port}`));
+}

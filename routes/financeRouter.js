@@ -3,94 +3,48 @@ import db from "../config/database.js";
 import { verifyToken } from "../middleware/auth.js";
 const router = express.Router();
 
-export const getBalance = async (userId) => {
-    try {
-        const balance = await db.query(
-            `SELECT 
-                COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0) - 
-                COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) AS total_balance
-            FROM transactions 
-            WHERE user_id = ?`,
-            [userId]
-        );
-
-        const income = await db.query(
-            `SELECT COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0) AS total_income
-            FROM transactions
-            WHERE user_id = ?`,
-            [userId]
-        );
-
-        const expense = await db.query(
-            `SELECT COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) AS total_expense
-            FROM transactions
-            WHERE user_id = ?`,
-            [userId]
-        );
-
-        const currentAmount = await db.query(
-            `SELECT current_amount FROM savings_goals WHERE user_id = ? AND id = (SELECT selected_goal FROM users WHERE id = ?)`,
-            [userId, userId]
-        );
-
-        const totalBalance = Number(balance[0].total_balance);
-        const totalIncome = Number(income[0].total_income);
-        const totalExpense = Number(expense[0].total_expense);
-        const targetAmount = currentAmount.length > 0 ? Number(currentAmount[0].current_amount) : 0;
-        return { totalBalance, totalIncome, totalExpense, targetAmount };
-    } catch (err) {
-        console.error("Error hitung saldo:", err);
-        return 0;
-    }
-};
-
-export const getChartData = async (userId, days = 30, type = "balance") => {
-    let currentBalance = 0;
-    let netCalculation = "SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) - SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END)";
-
-    if(type === "income") {
-        netCalculation = "SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END)";
-    } else if(type === "expense") {
-        netCalculation = "SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END)";
-    }
-
-    const rows = await db.query(
-        `SELECT 
-            DATE_FORMAT(created_at, '%Y-%m-%d') AS tanggal,
-            ${netCalculation} AS daily_net
-        FROM transactions 
-        WHERE user_id = ? AND created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
-        GROUP BY tanggal
-        ORDER BY tanggal ASC`,
-        [userId, days]
+export async function getBalance(userId) {
+    const [row] = await db.query(
+        `SELECT COALESCE(SUM(CASE WHEN type = 'income' THEN amount END), 0) AS income,
+                COALESCE(SUM(CASE WHEN type = 'expense' THEN amount END), 0) AS expense,
+                (SELECT g.current_amount FROM users u JOIN savings_goals g
+                 ON g.id = u.selected_goal AND g.user_id = u.id WHERE u.id = ?) AS target
+         FROM transactions WHERE user_id = ? AND created_at < CURDATE() + INTERVAL 1 DAY`,
+        [userId, userId]
     );
+    const income = Number(row.income);
+    const expense = Number(row.expense);
+    return { income, expense, balance: income - expense, target: Number(row.target || 0) };
+}
 
-    const labels = [];
-    const data = [];
-
-    rows.forEach((row, index) => {
-        const dateNow = new Date(row.tanggal);
-
-        if(index > 0) {
-            const datePrev = new Date(rows[index - 1].tanggal);
-            const gap = (dateNow - datePrev) / (1000 * 60 * 60 * 24);
-
-            for (let i = 1; i < gap; i++) {
-                const dateGap = new Date(datePrev);
-                dateGap.setDate(datePrev.getDate() + i);
-
-                labels.push(dateGap.toISOString().split('T')[0]);
-                data.push(currentBalance);
-            }
-        }
-
-        currentBalance += Number(row.daily_net);
-        labels.push(row.tanggal);
-        data.push(currentBalance);
+export async function getChartData(userId, days, type) {
+    const rows = await db.query(
+        `WITH RECURSIVE dates(day) AS (
+             SELECT CURDATE() - INTERVAL ? DAY
+             UNION ALL SELECT day + INTERVAL 1 DAY FROM dates WHERE day < CURDATE()
+         ), daily AS (
+             SELECT DATE(created_at) AS day,
+                 SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) AS income,
+                 SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) AS expense
+             FROM transactions WHERE user_id = ?
+                 AND created_at >= CURDATE() - INTERVAL ? DAY AND created_at < CURDATE() + INTERVAL 1 DAY
+             GROUP BY DATE(created_at)
+         ), opening AS (
+             SELECT COALESCE(SUM(CASE type WHEN 'income' THEN amount WHEN 'expense' THEN -amount ELSE 0 END), 0) AS balance
+             FROM transactions WHERE ? = 'balance' AND user_id = ? AND created_at < CURDATE() - INTERVAL ? DAY
+         )
+         SELECT DATE_FORMAT(dates.day, '%Y-%m-%d') AS label, opening.balance,
+             COALESCE(daily.income, 0) AS income, COALESCE(daily.expense, 0) AS expense
+         FROM dates CROSS JOIN opening LEFT JOIN daily ON daily.day = dates.day ORDER BY dates.day`,
+        [days - 1, userId, days - 1, type, userId, days - 1]
+    );
+    let total = Number(rows[0].balance);
+    const data = rows.map(row => {
+        total += type === 'balance' ? Number(row.income) - Number(row.expense) : Number(row[type]);
+        return total;
     });
-
-    return { labels, data };
-};
+    return { labels: rows.map(row => row.label), data };
+}
 
 export const getCategoryData = async (userId) => {
     const rows = await db.query(
@@ -102,13 +56,7 @@ export const getCategoryData = async (userId) => {
         [userId]
     );
 
-    const totalRow = await db.query(
-        `SELECT SUM(amount) as total_all
-        FROM transactions
-        WHERE user_id = ? AND type = 'expense'`,
-        [userId]
-    );
-    const totalAll = Number(totalRow[0].total_all) || 0;
+    const totalAll = rows.reduce((total, row) => total + Number(row.total_amount), 0);
 
     return {
         categories: rows.map(r => ({
@@ -122,8 +70,7 @@ export const getCategoryData = async (userId) => {
 
 router.get("/balance", verifyToken, async (req, res) => {
     try {
-        const balanceData = await getBalance(req.user.id);
-        res.json({balance: balanceData.totalBalance, income: balanceData.totalIncome, expense: balanceData.totalExpense, target: balanceData.targetAmount});
+        res.json(await getBalance(req.user.id));
     } catch {
         res.status(500).json({ error: "Gagal mengambil data keuangan" })
     }
@@ -131,8 +78,11 @@ router.get("/balance", verifyToken, async (req, res) => {
 
 router.get("/statistics", verifyToken, async (req, res) => {
     try {
-        const days = parseInt(req.query.days) || 30;
+        const days = Number(req.query.days ?? 30);
         const type = req.query.type || "balance";
+        if (![7, 30, 90].includes(days) || !['balance', 'income', 'expense'].includes(type)) {
+            return res.status(400).json({ error: 'Filter grafik tidak valid.' });
+        }
         const chartData = await getChartData(req.user.id, days, type);
         res.json(chartData);
     } catch {

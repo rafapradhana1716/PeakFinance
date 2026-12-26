@@ -1,6 +1,7 @@
 import express from 'express';
 import db from '../config/database.js';
 import { verifyToken } from '../middleware/auth.js';
+import { inTransaction, invest, lockGoal, parseAmount, RequestError } from '../lib/savings.js';
 const router = express.Router();
 
 router.get("/goals", verifyToken, async (req, res) => {
@@ -24,90 +25,48 @@ router.get("/transactions", verifyToken, async (req, res) => {
             SUM(amount) AS total_amount
             FROM transactions
             WHERE user_id = ? AND type = 'saving'
-            AND MONTH(created_at) = MONTH(CURRENT_DATE())
-            AND YEAR(created_at) = YEAR(CURRENT_DATE())
-            GROUP BY day`,
+            AND created_at >= DATE_FORMAT(CURRENT_DATE(), '%Y-%m-01')
+            AND created_at < DATE_FORMAT(CURRENT_DATE(), '%Y-%m-01') + INTERVAL 1 MONTH
+            GROUP BY date, day`,
             [req.user.id]
         );
         res.json({ success: true, history: rows });
     } catch (err) {
-        res.status(500).json({ success: false, error: err });
+        res.status(500).json({ success: false, message: "Gagal memuat riwayat." });
     }
 });
 
 router.post("/goals/:id/invest", verifyToken, async (req, res) => {
-    const { amount, name} = req.body;
-    const goalId = req.params.id;
-
-    if(!amount || !name) {
-        return res.status(400).json({ success: false, message: "Semua field wajib diisi!" });
-    }
-
-    if(amount <= 0) {
-        return res.status(400).json({ success: false, message: "Jumlah tabungan harus lebih dari 0!" });
-    }
-
-    try {
-        await db.query(
-            `INSERT INTO transactions (user_id, name, type, amount, savings_goal_id) VALUES
-            (?, ?, 'saving', ?, ?)`,
-            [req.user.id, `Kamu telah menabung untuk ${name}`, amount, goalId]
-        );
-
-        const result = await db.query(
-            'UPDATE savings_goals SET current_amount = current_amount + ?, status = CASE WHEN current_amount + ? >= target_amount THEN "achieved" ELSE status END WHERE id = ? AND user_id = ?',
-            [amount, amount, goalId, req.user.id]
-        );
-
-        if(result.affectedRows === 0) {
-            return res.status(404).json({ success: false, message: "Target tabungan tidak ditemukan!" });
-        }
-
-        res.json({ success: true, message: "Tabungan berhasil ditambahkan!" });
-    } catch (err) {
-        res.status(500).json({ success: false, message: "Gagal update tabungan!" });
-    }
+    await invest(db, req.user.id, req.params.id, req.body?.amount);
+    res.json({ success: true, message: 'Tabungan berhasil ditambahkan!' });
 });
 
-router.post("/goals", verifyToken, async (req, res) => {
-    const { title, target, current } = req.body;
-    const userId = req.user.id;
-
-    if(!title || !target) {
-        return res.status(500).json({ message: "Semua field wajib diisi!" });
+router.post('/goals', verifyToken, async (req, res) => {
+    const { title, target, current = 0 } = req.body || {};
+    if (typeof title !== 'string' || !title.trim() || Array.from(title.trim()).length > 100) {
+        throw new RequestError(400, 'Judul wajib diisi dan maksimal 100 karakter.');
     }
-
-    if(target <= 0) {
-        return res.status(500).json({ message: "Target Tabungan wajib lebih dari 0!" });
-    }
-
-    try {
-        await db.query(
-            'INSERT INTO savings_goals (user_id, title, target_amount, current_amount, status) VALUES (?, ?, ?, ?, ?)',
-            [userId, title, target, current ? current : 0, current >= target ? "achieved":"active"]
-        );
-
-        return res.json({ message: "Target tabungan berhasil dibuat!" });
-    } catch (err) {
-        return res.status(500).json({ message: "Gagal menambahkan savings goal!", error: err });
-    }
+    const targetAmount = parseAmount(target);
+    const currentAmount = parseAmount(current, 0);
+    await db.query(
+        'INSERT INTO savings_goals (user_id, title, target_amount, current_amount, status) VALUES (?, ?, ?, ?, ?)',
+        [req.user.id, title.trim(), targetAmount, currentAmount, currentAmount >= targetAmount ? 'achieved' : 'active']
+    );
+    res.status(201).json({ success: true, message: 'Target tabungan berhasil dibuat!' });
 });
 
-router.patch("/goals/:id", verifyToken, async (req, res) => {
-    const userId = req.user.id;
-    const goalId = req.params.id;
+router.patch('/goals/:id', verifyToken, async (req, res) => {
+    await inTransaction(db, async connection => {
+        const goal = await lockGoal(connection, req.user.id, req.params.id, true);
+        await connection.query('UPDATE users SET selected_goal = ? WHERE id = ?', [goal.id, req.user.id]);
+    });
+    res.json({ success: true, message: 'Target tabungan berhasil diperbarui!' });
+});
 
-    try {
-        await db.query(
-            `UPDATE users SET selected_goal = ? WHERE id = ?`,
-            [goalId, userId]
-        );
-
-        return res.json({ success: true, message: "Target tabungan berhasil diperbarui!" });
-    } catch (err) {
-        console.error(err);
-        return res.status(500).json({ success: false, message: "Gagal memperbarui target tabungan!" });
-    }
+router.use((error, req, res, next) => {
+    if (error instanceof RequestError) return res.status(error.status).json({ success: false, message: error.message });
+    console.error('Savings error:', error.code || error.name);
+    res.status(500).json({ success: false, message: 'Gagal menyimpan tabungan.' });
 });
 
 export default router;

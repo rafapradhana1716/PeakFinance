@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="<%= env.BASEURL_VITE %>/public/css/input.css">
     <link rel="stylesheet" href="/css/main.css">
     <script type="module" src="<%= env.BASEURL_VITE %>/@vite/client"></script>
+    <script src="/public/js/financeSummary.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   </head>
 
@@ -221,7 +222,7 @@
       let myChart;
       async function fetchAndRenderChart(days, type) {
         try {
-          const response = await fetch(`/finance/statistics?days=${days}&type=${type}`);
+          const response = await apiFetch(`/finance/statistics?days=${days}&type=${type}`);
           const result = await response.json();
 
           if (myChart) {
@@ -329,7 +330,7 @@
 
       async function fetchAndRenderCategoryChart() {
         try {
-          const response = await fetch("/finance/category");
+          const response = await apiFetch("/finance/category");
           const result = await response.json();
 
           const labels = result.categories.map((c) => c.name);
@@ -405,36 +406,16 @@
           "Lainnya": "➕"
         };
 
-        container.innerHTML = categories.map(cat => `
-          <div class="flex items-center justify-between text-xs">
-            <div class="flex items-center gap-2">
-              <span>${emojis[cat.name] || '💰'}</span>
-              <span class="text-gray-300">${cat.name}</span>
-            </div>
-            <span class="font-medium">${cat.percentage}%</span>
-          </div>
-        `).join('');
-      }
-
-      function formatRupiahRingkas(amount) {
-        if (amount === 0) return "Rp0";
-
-        const absAmount = Math.abs(amount);
-        let formatted = "";
-
-        if (absAmount >= 1000000000) {
-          formatted =
-            (absAmount / 1000000000).toFixed(1).replace(/\.0$/, "") + "M";
-        } else if (absAmount >= 1000000) {
-          formatted =
-            (absAmount / 1000000).toFixed(1).replace(/\.0$/, "") + "jt";
-        } else if (absAmount >= 1000) {
-          formatted = (absAmount / 1000).toFixed(1).replace(/\.0$/, "") + "rb";
-        } else {
-          formatted = absAmount.toString();
-        }
-
-        return `Rp${formatted}`;
+        container.replaceChildren(...categories.map(cat => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between text-xs';
+          row.innerHTML = '<div class="flex items-center gap-2"><span></span><span class="text-gray-300"></span></div><span class="font-medium"></span>';
+          const [icon, name, percentage] = row.querySelectorAll('span');
+          icon.textContent = Object.hasOwn(emojis, cat.name) ? emojis[cat.name] : '💰';
+          name.textContent = cat.name;
+          percentage.textContent = cat.percentage + '%';
+          return row;
+        }));
       }
 
       function updateChartScore(percentage) {
@@ -494,69 +475,8 @@
         }).format(amount);
       }
 
-      async function fetchAndRenderBalance() {
-        try {
-          const response = await fetch("/finance/balance");
-          const result = await response.json();
-
-          const formattedBalance = new Intl.NumberFormat("id-ID", {
-            style: "currency",
-            currency: "IDR",
-            minimumFractionDigits: 0,
-          }).format(result.balance);
-
-          const formattedIncome = formatRupiahRingkas(result.income);
-          const formattedExpense = formatRupiahRingkas(result.expense);
-          const formattedTarget = formatRupiahRingkas(result.target);
-
-          const totalExpense = result.expense;
-          const totalIncome = result.income;
-          const totalBalance = result.balance;
-          let point = 0;
-
-          if(totalBalance > 0) {
-            point += 40;
-          }
-          if(totalBalance > (totalIncome * 0.2)) {
-            point += 30;
-          }
-          if(totalExpense < (totalIncome * 0.5)) {
-            point += 20;
-          }
-          if(totalExpense < (totalIncome * 0.2)) {
-            point += 10;
-          }
-
-          updateChartScore(point);
-
-          if (formattedBalance < "Rp0") {
-            document.getElementById("balance").classList.add("text-red-400");
-            document
-              .getElementById("balance")
-              .classList.remove("text-green-400");
-            document
-              .getElementById("balance")
-              .classList.remove("text-gray-400");
-          } else {
-            document.getElementById("balance").classList.add("text-green-400");
-            document.getElementById("balance").classList.remove("text-red-400");
-            document
-              .getElementById("balance")
-              .classList.remove("text-gray-400");
-          }
-
-          document.querySelectorAll("[id='balance']").forEach((el) => {
-            el.innerHTML = formattedBalance;
-          });
-
-          document.querySelector("[id='targetAmount']").innerHTML = `+${formattedTarget}`;
-          document.querySelector("[id='totalPemasukan']").innerHTML =
-            `+${formattedIncome}`;
-          document.querySelector("[id='totalPengeluaran']").innerHTML =
-            `-${formattedExpense}`;
-        } catch (err) {
-          console.error("Gagal mengambil data keuangan", err);
-        }
+      function fetchAndRenderBalance() {
+        return renderFinanceSummary(updateChartScore);
       }
 
       async function fetchAndRenderGoals() {
@@ -564,8 +484,9 @@
         if(!goalsList) return;
 
         try {
-          const respone = await fetch('/savings/goals');
-          const data = await respone.json();
+          const response = await apiFetch('/savings/goals');
+          if (!response.ok) throw new Error('Gagal memuat target.');
+          const data = await response.json();
 
           if(data.success && data.goals && data.goals.length > 0) {
             goalsList.innerHTML = '';
@@ -582,7 +503,7 @@
               goalItem.className = 'mb-5';
               goalItem.innerHTML = `
                 <div class="flex justify-between text-sm mb-1">
-                  <span>${goal.title}</span>
+                  <span class="goal-title"></span>
                   <span class="${textColor}">${percentage}%</span>
                 </div>
 
@@ -595,6 +516,7 @@
                   <span>dari ${formatRupiah(target)}</span>
                 </div>
               `;
+              goalItem.querySelector(".goal-title").textContent = goal.title;
               goalsList.appendChild(goalItem);
             });
           } else {

@@ -9,6 +9,8 @@ import {
     getUploadError,
 } from '../lib/transactionValidation.js';
 
+import { inTransaction, lockGoal, changeProgress, RequestError } from '../lib/savings.js';
+
 const router = express.Router();
 const storageBucket = () => process.env.SUPABASE_STORAGE_BUCKET || 'transaction-attachments';
 const storageBaseUrl = () => `${process.env.SUPABASE_URL?.replace(/\/$/, '')}/storage/v1`;
@@ -22,6 +24,7 @@ function storageRequest(path, options = {}) {
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
     return fetch(`${storageBaseUrl()}${path}`, {
         ...options,
+        signal: AbortSignal.timeout(5000),
         headers: {
             apikey: key,
             Authorization: `Bearer ${key}`,
@@ -33,12 +36,22 @@ function storageRequest(path, options = {}) {
 async function deleteStorageObject(path) {
     if (!path || !storageConfigured()) return;
 
-    const response = await storageRequest(`/object/${encodeURIComponent(storageBucket())}`, {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prefixes: [path] }),
-    });
-    if (!response.ok) throw new Error(`Storage delete failed (${response.status})`);
+    const references = await db.query('SELECT 1 FROM transactions WHERE attachment_path = ? LIMIT 1', [path]);
+    if (references.length) return;
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+            const response = await storageRequest(`/object/${encodeURIComponent(storageBucket())}`, {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ prefixes: [path] }),
+            });
+            if (response.ok || response.status === 404) return;
+            throw new Error(`Storage delete failed (${response.status})`);
+        } catch (error) {
+            if (attempt === 1) throw error;
+        }
+    }
 }
 
 router.post('/attachments/upload-url', verifyToken, async (req, res) => {
@@ -187,105 +200,85 @@ router.patch('/transactions/:id', verifyToken, async (req, res) => {
     const attachmentError = getStoredAttachmentError(newAttachment, req.user.id);
     if (attachmentError) return res.status(400).json({ message: attachmentError });
 
-    let connection;
     let oldAttachmentPath = null;
     let nextAttachmentPath = null;
-    let committed = false;
 
     try {
-        connection = await db.getConnection();
-        await connection.beginTransaction();
-        const rows = await connection.query(
-            `SELECT type, amount, savings_goal_id, attachment_path, attachment_name, attachment_type
-            FROM transactions WHERE id = ? AND user_id = ? FOR UPDATE`,
-            [req.params.id, req.user.id],
-        );
+        await inTransaction(db, async connection => {
+            const rows = await connection.query(
+                `SELECT type, amount, savings_goal_id, attachment_path, attachment_name, attachment_type
+                FROM transactions WHERE id = ? AND user_id = ? FOR UPDATE`,
+                [req.params.id, req.user.id],
+            );
 
-        if (rows.length === 0) {
-            await connection.rollback();
-            if (newAttachment.path) await deleteStorageObject(newAttachment.path).catch(console.error);
-            return res.status(404).json({ message: 'Transaksi tidak ditemukan.' });
-        }
-
-        const existing = rows[0];
-        if (req.body.type === 'saving' && existing.type !== 'saving') {
-            await connection.rollback();
-            if (newAttachment.path) await deleteStorageObject(newAttachment.path).catch(console.error);
-            return res.status(400).json({ message: 'Transaksi biasa tidak bisa diubah menjadi tabungan.' });
-        }
-
-        oldAttachmentPath = existing.attachment_path;
-        let nextAttachmentName = existing.attachment_name;
-        let nextAttachmentType = existing.attachment_type;
-        nextAttachmentPath = oldAttachmentPath;
-
-        if (newAttachment.path) {
-            nextAttachmentPath = newAttachment.path;
-            nextAttachmentName = newAttachment.name.trim();
-            nextAttachmentType = newAttachment.type;
-        } else if (req.body.removeAttachment === true || req.body.removeAttachment === 'true') {
-            nextAttachmentPath = null;
-            nextAttachmentName = null;
-            nextAttachmentType = null;
-        }
-
-        const amount = Number(req.body.amount);
-        if (existing.savings_goal_id) {
-            const oldContribution = existing.type === 'saving' ? Number(existing.amount) : 0;
-            const newContribution = req.body.type === 'saving' ? amount : 0;
-            const difference = newContribution - oldContribution;
-
-            if (difference !== 0) {
-                await connection.query(
-                    `UPDATE savings_goals
-                    SET current_amount = GREATEST(0, current_amount + ?),
-                        status = CASE
-                            WHEN GREATEST(0, current_amount + ?) >= target_amount THEN 'achieved'
-                            ELSE 'active'
-                        END
-                    WHERE id = ? AND user_id = ?`,
-                    [difference, difference, existing.savings_goal_id, req.user.id],
-                );
+            if (rows.length === 0) {
+                throw new RequestError(404, 'Transaksi tidak ditemukan.');
             }
-        }
 
-        await connection.query(
-            `UPDATE transactions
-            SET name = ?, type = ?, category = ?, amount = ?, description = ?, savings_goal_id = ?,
-                attachment_path = ?, attachment_name = ?, attachment_type = ?, created_at = ?
-            WHERE id = ? AND user_id = ?`,
-            [
-                req.body.name.trim(),
-                req.body.type,
-                req.body.category?.trim() || null,
-                amount,
-                req.body.description?.trim() || '',
-                req.body.type === 'saving' ? existing.savings_goal_id : null,
-                nextAttachmentPath,
-                nextAttachmentName,
-                nextAttachmentType,
-                req.body.date,
-                req.params.id,
-                req.user.id,
-            ],
-        );
+            const existing = rows[0];
+            if (req.body.type === 'saving' && existing.type !== 'saving') {
+                throw new RequestError(400, 'Transaksi biasa tidak bisa diubah menjadi tabungan.');
+            }
 
-        await connection.commit();
-        committed = true;
+            oldAttachmentPath = existing.attachment_path;
+            let nextAttachmentName = existing.attachment_name;
+            let nextAttachmentType = existing.attachment_type;
+            nextAttachmentPath = oldAttachmentPath;
 
+            if (newAttachment.path) {
+                nextAttachmentPath = newAttachment.path;
+                nextAttachmentName = newAttachment.name.trim();
+                nextAttachmentType = newAttachment.type;
+            } else if (req.body.removeAttachment === true || req.body.removeAttachment === 'true') {
+                nextAttachmentPath = null;
+                nextAttachmentName = null;
+                nextAttachmentType = null;
+            }
+
+            const amount = Number(req.body.amount);
+            if (existing.savings_goal_id) {
+                const oldContribution = existing.type === 'saving' ? Number(existing.amount) : 0;
+                const newContribution = req.body.type === 'saving' ? amount : 0;
+                const difference = newContribution - oldContribution;
+
+                if (difference !== 0) {
+                    const goal = await lockGoal(connection, req.user.id, existing.savings_goal_id);
+                    await changeProgress(connection, goal, difference);
+                }
+            }
+
+            await connection.query(
+                `UPDATE transactions
+                SET name = ?, type = ?, category = ?, amount = ?, description = ?, savings_goal_id = ?,
+                    attachment_path = ?, attachment_name = ?, attachment_type = ?, created_at = ?
+                WHERE id = ? AND user_id = ?`,
+                [
+                    req.body.name.trim(),
+                    req.body.type,
+                    req.body.category?.trim() || null,
+                    amount,
+                    req.body.description?.trim() || '',
+                    req.body.type === 'saving' ? existing.savings_goal_id : null,
+                    nextAttachmentPath,
+                    nextAttachmentName,
+                    nextAttachmentType,
+                    req.body.date,
+                    req.params.id,
+                    req.user.id,
+                ],
+            );
+        });
         if (oldAttachmentPath && oldAttachmentPath !== nextAttachmentPath) {
             await deleteStorageObject(oldAttachmentPath).catch(err => console.error('Old attachment cleanup error:', err));
         }
         return res.json({ success: true, message: 'Transaksi berhasil diperbarui.' });
     } catch (err) {
-        if (!committed && connection) await connection.rollback().catch(() => {});
         if (newAttachment.path && newAttachment.path !== oldAttachmentPath) {
             await deleteStorageObject(newAttachment.path).catch(console.error);
         }
+        if (err instanceof RequestError) return res.status(err.status).json({ message: err.message });
         console.error('Update transaction error:', err);
         return res.status(500).json({ message: 'Gagal memperbarui transaksi!' });
-    } finally {
-        connection?.release();
     }
 });
 

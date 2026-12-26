@@ -180,29 +180,29 @@ cd PeakFinance
 ```
 Atau bisa buka dengan Visual Studio Code
 
-Lalu install semua package yang dibutuhkan :
-```bash
-npm install
-```
+### Menjalankan aplikasi
 
-Untuk start mode normal gunakan :
-```bash
-npm run start
-```
+1. Pasang Node.js 20.19+ atau 22.12+ dan jalankan `npm ci`.
+2. Buat database MariaDB kosong dan impor `db-dump.sql` untuk instalasi baru. Untuk database yang sudah berisi data, gunakan migrasi.
+3. Salin `.env.example` ke `.env` dan isi koneksi database. Buat `JWT_SECRET` unik di setiap lingkungan menggunakan password manager atau `node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"`. Simpan nilai tersebut di konfigurasi rahasia server. Penggantian secret mengakhiri sesi lama.
+4. Jalankan `npm run migrate`, lalu `npm run dev`. Express dan Vite berbagi satu port.
+5. Untuk produksi, jalankan `npm run build` dan gunakan `NODE_ENV=production` saat menjalankan `npm start`.
 
-Untuk start mode developer (nodemon) :
-```bash
-npm run start-dev
-```
+### Pengujian
 
-Untuk start mode developer + update css :
-```bash
-npm run dev
-```
+Jalankan `npm test` untuk tes validasi dan DOM. Untuk menjalankan seluruh suite integrasi, tetapkan `PEAK_TEST_DB_PORT` ke port instance MariaDB uji di loopback. `PEAK_TEST_DB_USER` dan `PEAK_TEST_DB_PASSWORD` mengatur akun uji. Akun ini perlu izin membuat dan menghapus skema uji. Suite membuat database bernama acak, menjalankan migrasi serta permintaan HTTP, lalu membersihkan skemanya.
+
+### Pembaruan instalasi yang sudah berjalan
+
+Cadangkan database sebelum migrasi. Periksa username ganda dengan `SELECT username, COUNT(*) FROM users GROUP BY username HAVING COUNT(*) > 1`. Selesaikan duplikat bersama pemilik akun. Akun lama dengan username berbentuk email dapat masuk menggunakan email terdaftar. Migrasi akan berhenti jika masih ada duplikat. Migrasi menyelaraskan status target dengan nominal tersimpan dan membersihkan pilihan target yang sudah tidak valid.
+
+Riwayat setoran lama yang terhubung ke target pengguna lain memerlukan rekonsiliasi oleh pengelola. Identifikasi dengan `SELECT t.id FROM transactions t JOIN savings_goals g ON g.id = t.savings_goal_id WHERE t.user_id <> g.user_id`. Pertahankan riwayat hingga pemilik dan nominal dapat dikonfirmasi.
+
+Untuk deployment PM2, jalankan `bash deploy.sh`. Skrip memeriksa pengujian, build, dan migrasi sebelum reload. Untuk Vercel, atur secret di project dan environment yang sesuai, jalankan migrasi terhadap database tujuan sebelum merilis versi baru, lalu deploy ulang. Atur `DB_CONNECTION_LIMIT` berdasarkan batas koneksi database dibagi jumlah instance aplikasi yang dapat aktif bersamaan.
 
 ### Setup attachment transaksi
 
-1. Jalankan `migrations/20260802_add_transaction_attachments.sql` pada database MariaDB.
+1. Jalankan `npm run migrate` untuk menyiapkan kolom lampiran.
 2. Buat bucket Supabase Storage privat bernama `transaction-attachments` dengan batas 5 MB dan MIME `image/jpeg`, `image/png`, `image/webp`, `application/pdf`.
 3. Isi `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, dan `SUPABASE_STORAGE_BUCKET` di `.env`. Service role key hanya boleh disimpan di server.
 

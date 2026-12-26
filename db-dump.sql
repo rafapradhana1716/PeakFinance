@@ -91,7 +91,7 @@ ALTER TABLE `savings_goals`
 --
 ALTER TABLE `transactions`
   ADD PRIMARY KEY (`id`),
-  ADD KEY `user_id` (`user_id`),
+  ADD KEY idx_transactions_user_date (user_id, created_at),
   ADD KEY `savings_goal_id` (`savings_goal_id`);
 
 --
@@ -99,7 +99,8 @@ ALTER TABLE `transactions`
 --
 ALTER TABLE `users`
   ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `email` (`email`);
+  ADD UNIQUE KEY `email` (`email`),
+  ADD UNIQUE KEY uq_users_username (username);
 
 --
 -- AUTO_INCREMENT for dumped tables
